@@ -1,0 +1,52 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; color: #222; background: #f6f5f2; }
+button { font: inherit; padding: 5px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #2a5bd7; }
+button.active { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.app { display: flex; height: 100%; }
+.sidebar { width: 300px; flex-shrink: 0; overflow-y: auto; background: #fff; border-right: 1px solid #e3e0da; padding: 12px 14px; }
+.sidebar h2 { margin: 0 0 8px; font-size: 18px; }
+.sidebar h3 { margin: 14px 0 6px; font-size: 14px; }
+.sidebar section { border-bottom: 1px solid #eee; padding-bottom: 10px; }
+.hint { color: #777; font-size: 12px; margin: 4px 0 8px; }
+.error { color: #b3261e; font-size: 12px; margin-top: 6px; }
+.job { font-size: 12px; margin-top: 6px; }
+progress { width: 100%; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.catalog { display: grid; gap: 2px; margin: 4px 0 8px; }
+.catalog-item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; cursor: grab; }
+.catalog-item:hover { background: #f0f3fa; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0002; }
+details summary { cursor: pointer; padding: 3px 0; }
+.props { display: grid; gap: 6px; }
+.num { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.num input { width: 90px; }
+
+.views { flex: 1; display: grid; position: relative; min-width: 0; }
+.views.split { grid-template-columns: 1fr 1fr; }
+.layout-switch { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 4px; }
+.view3d { min-height: 0; border-left: 1px solid #e3e0da; }
+
+.plan2d { position: relative; min-height: 0; background: #fbfaf8; }
+.plan2d svg { width: 100%; height: 100%; display: block; user-select: none; touch-action: none; }
+.plan-overlay { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: center; font-size: 12px; color: #666; }
+.grid line { stroke: #ebe8e2; }
+.points { stroke: #8a8f99; opacity: 0.5; fill: none; }
+.wall { fill: #3d3d3d; cursor: move; }
+.wall.selected { fill: #2a5bd7; }
+.dim { fill: #555; text-anchor: middle; dominant-baseline: auto; pointer-events: none; }
+.opening rect { fill: #fbfaf8; stroke: #3d3d3d; stroke-width: 0.01; cursor: ew-resize; }
+.opening.selected rect { stroke: #2a5bd7; stroke-width: 0.03; }
+.opening .swing { fill: none; stroke: #888; stroke-width: 0.01; stroke-dasharray: 0.04 0.03; pointer-events: none; }
+.opening .glass { stroke: #6aa7d8; stroke-width: 0.03; pointer-events: none; }
+.furniture rect { stroke: #0006; stroke-width: 0.01; cursor: move; opacity: 0.92; }
+.furniture.selected rect { stroke: #2a5bd7; stroke-width: 0.03; }
+.furniture.collides rect { stroke: #d33; stroke-width: 0.03; }
+.furniture .front { stroke: #0005; }
+.furniture .label { text-anchor: middle; dominant-baseline: middle; fill: #222; pointer-events: none; }
+.rotate-handle { fill: #fff; stroke: #2a5bd7; stroke-width: 0.015; cursor: grab; }
+.handle { fill: #fff; stroke: #2a5bd7; stroke-width: 0.02; cursor: crosshair; }
+.wall-preview line { stroke: #2a5bd7; opacity: 0.6; }

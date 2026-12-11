@@ -1,0 +1,77 @@
+# Appartment3d
+
+Film your apartment, get an editable floor plan and 3D model, then furnish it in the browser.
+
+![Plan editor and 3D view](docs/screenshot.png)
+
+## How it works
+
+```
+phone video ──► API (FastAPI) ──► GPU worker
+                                   1. pick ~2 sharp frames per second (OpenCV)
+                                   2. frames → 3D points in metres (MapAnything)
+                                   3. find the floor, make it level
+                                   4. find walls, doors and windows (geometry)
+                                   5. plan.json
+browser app ◄─────────────────────┘
+  • 2D plan editor: move walls, add doors/windows, fix the scale from one known length
+  • 3D view
+  • furniture catalogue: drag, rotate (R), resize, collision warnings in red
+  • save/open plan files, export PNG
+```
+
+| Folder | What |
+|---|---|
+| `web/` | Browser app: Vite, React, TypeScript, react-three-fiber, Zustand |
+| `api/` | API and processing pipeline: Python, FastAPI, NumPy, OpenCV, MapAnything |
+
+The plan format is defined in `web/src/plan/types.ts` and produced by `api/app/pipeline/plan.py`.
+
+## Run it locally
+
+Browser app:
+
+```bash
+cd web
+npm install
+npm run dev          # http://localhost:5173
+```
+
+The app works on its own (demo flat, drawing walls by hand, furnishing). To turn videos into plans, also run the API:
+
+```bash
+cd api
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+# Without a GPU: a fake reconstruction (always the same two-room flat) to test the flow
+APPARTMENT3D_FAKE_RECONSTRUCTION=1 uvicorn app.main:app --port 8000
+```
+
+Vite forwards `/api` to `localhost:8000`. To use a remote GPU server, build the web app with `VITE_API_URL=https://your-server/api`.
+
+### Real reconstruction (GPU)
+
+1. Install PyTorch for your GPU: CUDA for NVIDIA, or the ROCm build for AMD (Linux).
+2. Install MapAnything: `pip install git+https://github.com/facebookresearch/map-anything`.
+3. Start the API without `APPARTMENT3D_FAKE_RECONSTRUCTION`.
+
+By default the Apache-2.0 checkpoint `facebook/map-anything-apache` is used (allowed for commercial use). Set `APPARTMENT3D_MODEL` to try another.
+
+## Tests
+
+```bash
+cd api && pytest        # pipeline tested on a synthetic scanned flat, plus the API
+cd web && npm run build # type check + build
+```
+
+## Filming tips
+
+Walk slowly, keep the phone at chest height and pan along each wall. Film doorways as you go through them, and finish where you started. Bare white walls, mirrors and big windows are the hardest parts: you can fix them in the plan editor.
+
+## Roadmap
+
+- [ ] Test on real apartment videos and tune the wall finder
+- [ ] Host the GPU step so everything runs from the browser
+- [ ] SpatialLM as an optional AI layout finder (also detects existing furniture)
+- [ ] Rooms (named areas with surface in m²)
+- [ ] Real 3D furniture models (GLB) instead of boxes
