@@ -11,6 +11,15 @@ export const setServer = (url: string) =>
 
 const base = () => `${getServer()}/api`
 
+/** On the hosted site (GitHub Pages) there is no API unless a server URL is set. */
+export const hasServer = () => !!getServer() || import.meta.env.DEV
+
+function errorText(status: number, body: string) {
+  if (status === 404 || status === 405 || /<html/i.test(body))
+    return 'No processing server answered. Set the server URL under "Processing server".'
+  return body || `Error ${status}`
+}
+
 export interface Job {
   id: string
   status: 'queued' | 'running' | 'done' | 'failed'
@@ -25,7 +34,7 @@ export async function uploadVideo(file: File, onUpload?: (fraction: number) => v
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${base()}/jobs`)
     xhr.upload.onprogress = (e) => e.lengthComputable && onUpload?.(e.loaded / e.total)
-    xhr.onload = () => (xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(xhr.responseText || xhr.statusText)))
+    xhr.onload = () => (xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(errorText(xhr.status, xhr.responseText))))
     xhr.onerror = () => reject(new Error('Could not reach the processing server'))
     const form = new FormData()
     form.append('video', file)
@@ -35,12 +44,12 @@ export async function uploadVideo(file: File, onUpload?: (fraction: number) => v
 
 export async function getJob(id: string): Promise<Job> {
   const r = await fetch(`${base()}/jobs/${id}`)
-  if (!r.ok) throw new Error(await r.text())
+  if (!r.ok) throw new Error(errorText(r.status, await r.text()))
   return r.json()
 }
 
 export async function getPlan(id: string): Promise<Plan> {
   const r = await fetch(`${base()}/jobs/${id}/plan`)
-  if (!r.ok) throw new Error(await r.text())
+  if (!r.ok) throw new Error(errorText(r.status, await r.text()))
   return r.json()
 }

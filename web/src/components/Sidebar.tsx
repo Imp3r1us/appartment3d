@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getJob, getPlan, getServer, setServer, uploadVideo, type Job } from '../api'
+import { getJob, getPlan, getServer, hasServer, setServer, uploadVideo, type Job } from '../api'
 import { catalog } from '../plan/catalog'
 import { planBounds, wallLength } from '../plan/geometry'
 import { emptyPlan, type Plan } from '../plan/types'
@@ -47,6 +47,10 @@ function VideoUpload() {
 
   const onFile = async (file: File) => {
     setError(null)
+    if (!hasServer()) {
+      setError('Video processing is not set up yet: add the processing server URL below. Meanwhile you can draw the walls yourself with "Draw walls".')
+      return
+    }
     setJob(null)
     try {
       setUpload(0)
@@ -79,7 +83,7 @@ function VideoUpload() {
         </div>
       )}
       {error && <div className="error">{error}</div>}
-      <details>
+      <details open={!server && !import.meta.env.DEV}>
         <summary className="hint">Processing server</summary>
         <input
           className="server"
