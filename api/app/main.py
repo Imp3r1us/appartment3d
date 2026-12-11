@@ -1,7 +1,9 @@
 """HTTP API: upload a video, follow the job, download the plan.
 
-Jobs run one at a time in a background thread (the GPU can only hold one
-reconstruction). Job state lives on disk under DATA_DIR, so it survives restarts.
+By default jobs run one at a time in a background thread (the GPU can only
+hold one reconstruction). Job state lives on disk under DATA_DIR, so it
+survives restarts. A host such as Modal (see ../modal_app.py) can replace
+`hooks` to run jobs on a separate GPU machine with shared storage.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from fastapi.responses import FileResponse
 from .pipeline.run import run_pipeline
 
 DATA_DIR = Path(os.environ.get("APPARTMENT3D_DATA", "data")).resolve()
+
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
 
 app = FastAPI(title="Appartment3d API")
@@ -33,6 +36,22 @@ app.add_middleware(
 )
 executor = ThreadPoolExecutor(max_workers=1)
 lock = threading.Lock()
+
+
+class Hooks:
+    """Points where a hosting platform can plug in."""
+
+    def submit(self, job_id: str, video: Path) -> None:
+        executor.submit(process, job_id, video)
+
+    def after_write(self) -> None:
+        """Called after job files are written (e.g. to commit shared storage)."""
+
+    def before_read(self) -> None:
+        """Called before job files are read (e.g. to reload shared storage)."""
+
+
+hooks = Hooks()
 
 
 def job_dir(job_id: str) -> Path:
@@ -51,6 +70,7 @@ def write_status(job_id: str, **fields) -> dict:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(status))
         tmp.replace(path)
+    hooks.after_write()
     return status
 
 
@@ -60,6 +80,7 @@ def process(job_id: str, video: Path) -> None:
         write_status(job_id, status="running")
         plan = run_pipeline(video, d, lambda step, p: write_status(job_id, step=step, progress=p))
         (d / "plan.json").write_text(json.dumps(plan))
+        hooks.after_write()
         write_status(job_id, status="done", step="Done", progress=1.0)
     except Exception as e:  # report any failure to the browser
         traceback.print_exc()
@@ -85,12 +106,13 @@ def create_job(video: UploadFile) -> dict:
                 raise HTTPException(413, "Video is larger than 1 GB")
             f.write(chunk)
     status = write_status(job_id, status="queued", step="Waiting for the GPU", progress=0.0)
-    executor.submit(process, job_id, dest)
+    hooks.submit(job_id, dest)
     return status
 
 
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str) -> dict:
+    hooks.before_read()
     path = job_dir(job_id) / "job.json"
     if not path.exists():
         raise HTTPException(404, "Unknown job")
@@ -99,6 +121,7 @@ def get_job(job_id: str) -> dict:
 
 @app.get("/api/jobs/{job_id}/plan")
 def get_plan(job_id: str):
+    hooks.before_read()
     path = job_dir(job_id) / "plan.json"
     if not path.exists():
         raise HTTPException(404, "Plan not ready")

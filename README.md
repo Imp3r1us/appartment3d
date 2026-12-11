@@ -27,6 +27,22 @@ browser app ◄─────────────────────�
 
 The plan format is defined in `web/src/plan/types.ts` and produced by `api/app/pipeline/plan.py`.
 
+## Use it from a phone
+
+GitHub builds and hosts everything, nothing to install:
+
+- **App:** every push to `main` publishes `web/` to GitHub Pages (`.github/workflows/deploy-web.yml`).
+- **Video processing:** every push to `main` that touches `api/` deploys it to [Modal](https://modal.com) with a cloud GPU (`.github/workflows/deploy-api.yml`, `api/modal_app.py`). Modal's free plan includes monthly credits; an L4 GPU costs about $0.74 per hour of processing.
+
+One-time setup (all doable from a phone browser):
+
+1. Create a Modal account (sign in with GitHub) and an API token: modal.com → Settings → API Tokens.
+2. In this repo: Settings → Secrets and variables → Actions:
+   - Secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` from step 1.
+   - Variable `MODAL_ENABLED` = `true`.
+3. Actions → *Deploy the video processing* → Run workflow. The log shows the URL, like `https://<you>--appartment3d-web.modal.run`.
+4. Add a repository variable `API_URL` with that URL and re-run *Publish the web app* (or paste the URL in the app under *Processing server*).
+
 ## Run it locally
 
 Browser app:

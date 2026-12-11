@@ -70,7 +70,7 @@ function VideoUpload() {
     <section>
       <h3>1. Video of the apartment</h3>
       <p className="hint">Walk slowly through every room, keep the phone steady and pan along the walls. Film each doorway as you pass it.</p>
-      <input type="file" accept="video/*" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+      <input type="file" accept="video/*" className="video-input" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
       {upload !== null && <progress value={upload} max={1} />}
       {job && (
         <div className="job">
@@ -134,6 +134,7 @@ function Properties() {
       <Num label="Depth" value={f.d} onChange={(v) => s.patchFurniture(f.id, { d: v })} />
       <Num label="Height" value={f.h} onChange={(v) => s.patchFurniture(f.id, { h: v })} />
       <Num label="Rotation" step={15} value={f.rotation} onChange={(v) => s.patchFurniture(f.id, { rotation: v })} />
+      <button onClick={() => s.patchFurniture(f.id, { rotation: (f.rotation + 90) % 360 })}>Rotate 90°</button>
       <label className="num">
         <span>Colour</span>
         <input type="color" value={f.color} onChange={(e) => s.patchFurniture(f.id, { color: e.target.value })} />
@@ -169,7 +170,7 @@ function ScaleFix() {
   )
 }
 
-export function Sidebar() {
+export function Sidebar({ onClose }: { onClose?: () => void }) {
   const s = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
   const categories = [...new Set(catalog.map((c) => c.category))]
@@ -207,7 +208,14 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <h2>Appartment3d</h2>
+      <div className="sidebar-head">
+        <h2>Appartment3d</h2>
+        {onClose && (
+          <button className="close" onClick={onClose}>
+            Show plan
+          </button>
+        )}
+      </div>
       <VideoUpload />
 
       <section>
@@ -244,7 +252,10 @@ export function Sidebar() {
                     className="catalog-item"
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData('text/catalog-id', c.id)}
-                    onClick={() => addAtCentre(c.id)}
+                    onClick={() => {
+                      addAtCentre(c.id)
+                      onClose?.()
+                    }}
                     title={`${c.w * 100} x ${c.d * 100} cm`}
                   >
                     <span className="swatch" style={{ background: c.color }} />

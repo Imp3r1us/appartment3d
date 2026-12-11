@@ -51,3 +51,17 @@ details summary { cursor: pointer; padding: 3px 0; }
 .handle { fill: #fff; stroke: #2a5bd7; stroke-width: 0.02; cursor: crosshair; }
 .wall-preview line { stroke: #2a5bd7; opacity: 0.6; }
 .server { width: 100%; margin-top: 4px; }
+
+.sidebar-head { display: flex; justify-content: space-between; align-items: center; }
+.menu-btn { margin-right: auto; }
+
+/* Phones */
+.app.narrow .sidebar { position: fixed; inset: 0; width: auto; z-index: 10; border: none; padding-bottom: 40px; }
+.app.narrow .layout-switch { left: 10px; }
+.app.narrow button { padding: 9px 14px; font-size: 15px; }
+.app.narrow .catalog-item { padding: 10px 6px; font-size: 15px; }
+.app.narrow .num input { width: 110px; font-size: 16px; padding: 6px; }
+.app.narrow .plan-overlay { bottom: 14px; }
+.app.narrow .view3d { border-left: none; }
+.video-input { max-width: 100%; }
+html, body { overscroll-behavior: none; }

@@ -74,7 +74,8 @@ export function View3D() {
   const b = planBounds(plan.walls, [], 0)
   const cx = (b.minX + b.maxX) / 2
   const cz = (b.minY + b.maxY) / 2
-  const size = Math.max(b.maxX - b.minX, b.maxY - b.minY, 4)
+  // portrait screens (phones) need the camera further back to see the whole flat
+  const size = Math.max(b.maxX - b.minX, b.maxY - b.minY, 4) * (window.innerWidth < window.innerHeight ? 1.8 : 1)
   // The Canvas key remounts it (and so re-frames the camera) when another plan is loaded.
   return (
     <Canvas key={plan.walls[0]?.id ?? 'empty'} shadows camera={{ position: [cx + size * 0.5, size * 1.2, cz + size * 1.3], fov: 45 }}>

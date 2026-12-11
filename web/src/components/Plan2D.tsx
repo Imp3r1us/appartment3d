@@ -39,10 +39,23 @@ export function Plan2D() {
   const [wallStart, setWallStart] = useState<Vec2 | null>(null)
   const [cursor, setCursor] = useState<Vec2 | null>(null)
   const [widthPx, setWidthPx] = useState(1000)
+  // active touch pointers, for two-finger pinch zoom / pan
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ dist: number; mid: Vec2; vb0: ViewBox } | null>(null)
+  const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+  const handleR = touch ? 14 : 7
 
   useEffect(() => {
     const svg = svgRef.current!
-    const ro = new ResizeObserver(() => setWidthPx(svg.clientWidth || 1000))
+    const ro = new ResizeObserver(() => {
+      setWidthPx(svg.clientWidth || 1000)
+      // keep the view's aspect equal to the element's, so 1 px is the same in x and y
+      const aspect = (svg.clientHeight || 1) / (svg.clientWidth || 1)
+      setVb((v) => {
+        const h = v.w * aspect
+        return { ...v, y: v.y + (v.h - h) / 2, h }
+      })
+    })
     ro.observe(svg)
     return () => ro.disconnect()
   }, [])
@@ -96,7 +109,13 @@ export function Plan2D() {
   const fitView = () => {
     const extra = plan.furniture.map((f) => [f.x, f.y] as Vec2)
     const b = planBounds(plan.walls, extra)
-    setVb({ x: b.minX, y: b.minY, w: b.maxX - b.minX, h: b.maxY - b.minY })
+    const svg = svgRef.current!
+    const aspect = (svg.clientHeight || 1) / (svg.clientWidth || 1)
+    let w = b.maxX - b.minX
+    let h = b.maxY - b.minY
+    if (h / w > aspect) w = h / aspect
+    else h = w * aspect
+    setVb({ x: (b.minX + b.maxX) / 2 - w / 2, y: (b.minY + b.maxY) / 2 - h / 2, w, h })
   }
 
   const nearestWall = (p: Vec2) => {
@@ -108,7 +127,20 @@ export function Plan2D() {
     return best && best.distance < 0.5 ? best : null
   }
 
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()]
+    pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: [(a.x + b.x) / 2, (a.y + b.y) / 2], vb0: vb }
+    setDrag(null)
+  }
+
   const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.current.size === 2) {
+        startPinch()
+        return
+      }
+    }
     const p = toPlan(e)
     if (e.button === 1 || e.button === 2 || (e.button === 0 && e.altKey)) {
       setDrag({ kind: 'pan', start: [e.clientX, e.clientY], vb0: vb })
@@ -134,6 +166,23 @@ export function Plan2D() {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch.current && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()]
+      const { dist: d0, mid: m0, vb0 } = pinch.current
+      const svg = svgRef.current!
+      const rect = svg.getBoundingClientRect()
+      const mpp = vb0.w / rect.width // metres per pixel at pinch start
+      const k = d0 / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+      const mid: Vec2 = [(a.x + b.x) / 2, (a.y + b.y) / 2]
+      // plan point under the starting midpoint stays under the fingers
+      const anchor: Vec2 = [vb0.x + (m0[0] - rect.left) * mpp, vb0.y + (m0[1] - rect.top) * mpp]
+      const w = vb0.w * k
+      const h = vb0.h * k
+      const mpp2 = mpp * k
+      setVb({ x: anchor[0] - (mid[0] - rect.left) * mpp2, y: anchor[1] - (mid[1] - rect.top) * mpp2, w, h })
+      return
+    }
     const p = toPlan(e)
     setCursor(p)
     if (!drag) return
@@ -184,8 +233,15 @@ export function Plan2D() {
     }
   }
 
+  const endPointer = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId)
+    if (pointers.current.size < 2) pinch.current = null
+    setDrag(null)
+  }
+
   const startDrag = (d: NonNullable<Drag>, e: React.PointerEvent) => {
     e.stopPropagation()
+    if (e.pointerType === 'touch') pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (d.kind !== 'pan') st().commit()
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
     setDrag(d)
@@ -243,8 +299,9 @@ export function Plan2D() {
         preserveAspectRatio="xMidYMid meet"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => setDrag(null)}
-        onPointerLeave={() => setDrag(null)}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
+        onPointerLeave={(e) => e.pointerType !== 'touch' && setDrag(null)}
         onContextMenu={(e) => e.preventDefault()}
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
@@ -333,8 +390,8 @@ export function Plan2D() {
               {sel && (
                 <circle
                   cx={0}
-                  cy={-f.d / 2 - 18 * px}
-                  r={6 * px}
+                  cy={-f.d / 2 - (handleR + 12) * px}
+                  r={(handleR - 1) * px}
                   className="rotate-handle"
                   onPointerDown={(e) => startDrag({ kind: 'rotate', id: f.id }, e)}
                 />
@@ -352,7 +409,7 @@ export function Plan2D() {
                   key={end}
                   cx={w[end][0]}
                   cy={w[end][1]}
-                  r={7 * px}
+                  r={handleR * px}
                   className="handle"
                   onPointerDown={(e) => startDrag({ kind: 'endpoint', wallId: w.id, end }, e)}
                 />
@@ -373,7 +430,7 @@ export function Plan2D() {
         <span>
           {tool === 'wall' && (wallStart ? 'Click to add the next corner, Esc to stop' : 'Click to place the first corner')}
           {(tool === 'door' || tool === 'window') && `Click on a wall to add a ${tool}`}
-          {tool === 'select' && 'Drag to pan, wheel to zoom, R rotates, Del deletes'}
+          {tool === 'select' && (touch ? 'Drag to move, pinch to zoom' : 'Drag to pan, wheel to zoom, R rotates, Del deletes')}
         </span>
       </div>
     </div>
