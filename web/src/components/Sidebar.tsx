@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getJob, getPlan, uploadVideo, type Job } from '../api'
+import { getJob, getPlan, getServer, setServer, uploadVideo, type Job } from '../api'
 import { catalog } from '../plan/catalog'
 import { planBounds, wallLength } from '../plan/geometry'
 import { emptyPlan, type Plan } from '../plan/types'
@@ -43,6 +43,7 @@ function VideoUpload() {
   const [job, setJob] = useState<Job | null>(null)
   const [upload, setUpload] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [server, setServerState] = useState(getServer())
 
   const onFile = async (file: File) => {
     setError(null)
@@ -78,6 +79,19 @@ function VideoUpload() {
         </div>
       )}
       {error && <div className="error">{error}</div>}
+      <details>
+        <summary className="hint">Processing server</summary>
+        <input
+          className="server"
+          placeholder="Same site (default)"
+          value={server}
+          onChange={(e) => {
+            setServerState(e.target.value)
+            setServer(e.target.value.trim())
+          }}
+        />
+        <p className="hint">Paste the URL printed by the Colab notebook or your GPU server.</p>
+      </details>
     </section>
   )
 }

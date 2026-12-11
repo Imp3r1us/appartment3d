@@ -1,8 +1,15 @@
 import type { Plan } from './plan/types'
 
-// Talks to the processing API (../api). The base URL can point to a remote GPU
-// server; by default it goes through the Vite dev proxy.
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
+// Talks to the processing API (../api). The server can be changed in the app
+// (saved in this browser), e.g. to a Colab or cloud GPU URL; otherwise it is
+// VITE_API_URL at build time, or the Vite dev proxy.
+const SERVER_KEY = 'appartment3d-server'
+
+export const getServer = () => localStorage.getItem(SERVER_KEY) || import.meta.env.VITE_API_URL || ''
+export const setServer = (url: string) =>
+  url ? localStorage.setItem(SERVER_KEY, url.replace(/\/+$/, '')) : localStorage.removeItem(SERVER_KEY)
+
+const base = () => `${getServer()}/api`
 
 export interface Job {
   id: string
@@ -16,7 +23,7 @@ export async function uploadVideo(file: File, onUpload?: (fraction: number) => v
   // XHR so we can report upload progress for large videos.
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${BASE}/jobs`)
+    xhr.open('POST', `${base()}/jobs`)
     xhr.upload.onprogress = (e) => e.lengthComputable && onUpload?.(e.loaded / e.total)
     xhr.onload = () => (xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(xhr.responseText || xhr.statusText)))
     xhr.onerror = () => reject(new Error('Could not reach the processing server'))
@@ -27,13 +34,13 @@ export async function uploadVideo(file: File, onUpload?: (fraction: number) => v
 }
 
 export async function getJob(id: string): Promise<Job> {
-  const r = await fetch(`${BASE}/jobs/${id}`)
+  const r = await fetch(`${base()}/jobs/${id}`)
   if (!r.ok) throw new Error(await r.text())
   return r.json()
 }
 
 export async function getPlan(id: string): Promise<Plan> {
-  const r = await fetch(`${BASE}/jobs/${id}/plan`)
+  const r = await fetch(`${base()}/jobs/${id}/plan`)
   if (!r.ok) throw new Error(await r.text())
   return r.json()
 }

@@ -36,13 +36,18 @@ def reconstruct(frames: list[Path], max_points: int = 400_000) -> tuple[np.ndarr
     """Return (points Nx3 in metres, colors Nx3 in 0..1) in the first camera's frame (OpenCV axes)."""
     from mapanything.utils.image import load_images
 
+    import torch
+
     model = _load()
     views = load_images([str(p) for p in frames])
+    # Older GPUs (e.g. Colab's T4) have no native bfloat16: use float16 there.
+    native_bf16 = torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
+    amp_dtype = "bf16" if native_bf16 else "fp16"
     preds = model.infer(
         views,
         memory_efficient_inference=True,
         use_amp=True,
-        amp_dtype="bf16",
+        amp_dtype=amp_dtype,
         apply_mask=True,
         mask_edges=True,
         apply_confidence_mask=True,

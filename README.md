@@ -51,6 +51,11 @@ Vite forwards `/api` to `localhost:8000`. To use a remote GPU server, build the 
 
 ### Real reconstruction (GPU)
 
+Easiest: open `notebooks/colab.ipynb` in [Google Colab](https://colab.research.google.com) with a free GPU. It can process one video and give you `plan.json`, or run the server and print a URL that you paste in the app under *Processing server*.
+
+On your own machine:
+
+
 1. Install PyTorch for your GPU: CUDA for NVIDIA, or the ROCm build for AMD (Linux).
 2. Install MapAnything: `pip install git+https://github.com/facebookresearch/map-anything`.
 3. Start the API without `APPARTMENT3D_FAKE_RECONSTRUCTION`.
