@@ -32,3 +32,22 @@ def test_upload_and_process(tmp_path, monkeypatch):
     plan = client.get(f"/api/jobs/{job['id']}/plan").json()
     assert len(plan["walls"]) == 5
     assert client.get("/api/jobs/not-a-uuid").status_code == 404
+
+
+def test_access_key_and_daily_limit(tmp_path, monkeypatch):
+    import app.main as main
+
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(main, "ACCESS_KEY", "secret")
+    monkeypatch.setattr(main, "DAILY_LIMIT", 1)
+    submitted = []
+    monkeypatch.setattr(main.hooks, "submit", lambda job_id, video: submitted.append(job_id))
+    client = TestClient(main.app)
+    files = {"video": ("walk.mp4", b"x", "video/mp4")}
+    assert client.post("/api/jobs", files=files).status_code == 401
+    assert client.post("/api/jobs", files=files, headers={"X-Access-Key": "nope"}).status_code == 401
+    ok = client.post("/api/jobs", files=files, headers={"X-Access-Key": "secret"})
+    assert ok.status_code == 200 and len(submitted) == 1
+    assert client.get(f"/api/jobs/{ok.json()['id']}").status_code == 401
+    assert client.get(f"/api/jobs/{ok.json()['id']}", headers={"X-Access-Key": "secret"}).status_code == 200
+    assert client.post("/api/jobs", files=files, headers={"X-Access-Key": "secret"}).status_code == 429

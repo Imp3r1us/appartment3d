@@ -8,8 +8,10 @@ survives restarts. A host such as Modal (see ../modal_app.py) can replace
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
+import time
 import shutil
 import threading
 import traceback
@@ -17,7 +19,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -26,6 +28,15 @@ from .pipeline.run import run_pipeline
 DATA_DIR = Path(os.environ.get("APPARTMENT3D_DATA", "data")).resolve()
 
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB
+# Password the app must send (X-Access-Key header). Unset = open (local development only).
+ACCESS_KEY = os.environ.get("APPARTMENT3D_KEY", "")
+# At most this many videos per 24 hours, to cap GPU costs.
+DAILY_LIMIT = int(os.environ.get("APPARTMENT3D_DAILY_LIMIT", "10"))
+
+
+def check_key(x_access_key: str = Header(default="")) -> None:
+    if ACCESS_KEY and not hmac.compare_digest(x_access_key.encode(), ACCESS_KEY.encode()):
+        raise HTTPException(401, "Wrong or missing access key")
 
 app = FastAPI(title="Appartment3d API")
 app.add_middleware(
@@ -87,8 +98,18 @@ def process(job_id: str, video: Path) -> None:
         write_status(job_id, status="failed", step="Failed", error=str(e) or type(e).__name__)
 
 
-@app.post("/api/jobs")
+def jobs_last_24h() -> int:
+    if not DATA_DIR.exists():
+        return 0
+    since = time.time() - 24 * 3600
+    return sum(1 for d in DATA_DIR.iterdir() if d.is_dir() and d.stat().st_mtime > since)
+
+
+@app.post("/api/jobs", dependencies=[Depends(check_key)])
 def create_job(video: UploadFile) -> dict:
+    hooks.before_read()
+    if jobs_last_24h() >= DAILY_LIMIT:
+        raise HTTPException(429, f"Daily limit of {DAILY_LIMIT} videos reached, try again tomorrow")
     job_id = str(uuid.uuid4())
     d = DATA_DIR / job_id
     d.mkdir(parents=True)
@@ -110,7 +131,7 @@ def create_job(video: UploadFile) -> dict:
     return status
 
 
-@app.get("/api/jobs/{job_id}")
+@app.get("/api/jobs/{job_id}", dependencies=[Depends(check_key)])
 def get_job(job_id: str) -> dict:
     hooks.before_read()
     path = job_dir(job_id) / "job.json"
@@ -119,7 +140,7 @@ def get_job(job_id: str) -> dict:
     return json.loads(path.read_text())
 
 
-@app.get("/api/jobs/{job_id}/plan")
+@app.get("/api/jobs/{job_id}/plan", dependencies=[Depends(check_key)])
 def get_plan(job_id: str):
     hooks.before_read()
     path = job_dir(job_id) / "plan.json"
@@ -130,4 +151,4 @@ def get_plan(job_id: str):
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "fake_reconstruction": os.environ.get("APPARTMENT3D_FAKE_RECONSTRUCTION") == "1"}
+    return {"ok": True, "needs_key": bool(ACCESS_KEY)}

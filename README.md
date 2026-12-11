@@ -39,6 +39,7 @@ One-time setup (all doable from a phone browser):
 1. Create a Modal account (sign in with GitHub) and an API token: modal.com → Settings → API Tokens.
 2. In this repo: Settings → Secrets and variables → Actions:
    - Secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` from step 1.
+   - Secret `APPARTMENT3D_KEY`: a password you make up. Type it in the app under *Processing server*; without it nobody else can use your GPU. Each deploy also caps processing at 10 videos per 24 hours (`APPARTMENT3D_DAILY_LIMIT`) and one GPU at a time.
    - Variable `MODAL_ENABLED` = `true`.
 3. Actions → *Deploy the video processing* → Run workflow. The log shows the URL, like `https://<you>--appartment3d-web.modal.run`.
 4. Add a repository variable `API_URL` with that URL and re-run *Publish the web app* (or paste the URL in the app under *Processing server*).

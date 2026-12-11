@@ -21,7 +21,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install modal
+      - name: Check the access key is set
+        run: test -n "$APPARTMENT3D_KEY" || (echo "Add the repository secret APPARTMENT3D_KEY first" && exit 1)
+        env:
+          APPARTMENT3D_KEY: ${{ secrets.APPARTMENT3D_KEY }}
       - run: modal deploy modal_app.py
         env:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          # Password the app must send; without it nobody else can use your GPU.
+          APPARTMENT3D_KEY: ${{ secrets.APPARTMENT3D_KEY }}

@@ -29,13 +29,22 @@ image = (
     .add_local_python_source("app")
 )
 
+# The access key comes from the GitHub secret APPARTMENT3D_KEY at deploy time.
+if "APPARTMENT3D_KEY" not in os.environ and modal.is_local():
+    raise SystemExit("Set APPARTMENT3D_KEY (a password the app will need) before deploying")
+access = modal.Secret.from_dict({
+    "APPARTMENT3D_KEY": os.environ.get("APPARTMENT3D_KEY", ""),
+    "APPARTMENT3D_DAILY_LIMIT": os.environ.get("APPARTMENT3D_DAILY_LIMIT", "10"),
+})
+
 data = modal.Volume.from_name("appartment3d-data", create_if_missing=True)
 models = modal.Volume.from_name("appartment3d-models", create_if_missing=True)
 
 app = modal.App("appartment3d", image=image)
 
 
-@app.function(gpu=GPU, volumes={"/data": data, "/models": models}, timeout=60 * 30)
+# max_containers=1: never more than one GPU running at a time
+@app.function(gpu=GPU, volumes={"/data": data, "/models": models}, timeout=60 * 30, max_containers=1)
 def process_video(job_id: str, video_path: str) -> None:
     from pathlib import Path
 
@@ -51,7 +60,7 @@ def process_video(job_id: str, video_path: str) -> None:
     models.commit()  # keep downloaded model weights for next time
 
 
-@app.function(volumes={"/data": data}, timeout=60 * 10)
+@app.function(volumes={"/data": data}, timeout=60 * 10, secrets=[access], max_containers=2)
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app()
 def web():

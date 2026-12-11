@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getJob, getPlan, getServer, hasServer, setServer, uploadVideo, type Job } from '../api'
+import { getJob, getKey, getPlan, getServer, hasServer, setKey, setServer, uploadVideo, type Job } from '../api'
 import { catalog } from '../plan/catalog'
 import { planBounds, wallLength } from '../plan/geometry'
 import { emptyPlan, type Plan } from '../plan/types'
@@ -44,6 +44,7 @@ function VideoUpload() {
   const [upload, setUpload] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [server, setServerState] = useState(getServer())
+  const [key, setKeyState] = useState(getKey())
 
   const onFile = async (file: File) => {
     setError(null)
@@ -83,7 +84,7 @@ function VideoUpload() {
         </div>
       )}
       {error && <div className="error">{error}</div>}
-      <details open={!server && !import.meta.env.DEV}>
+      <details open={(!server || !key) && !import.meta.env.DEV}>
         <summary className="hint">Processing server</summary>
         <input
           className="server"
@@ -94,7 +95,17 @@ function VideoUpload() {
             setServer(e.target.value.trim())
           }}
         />
-        <p className="hint">Paste the URL printed by the Colab notebook or your GPU server.</p>
+        <input
+          className="server"
+          type="password"
+          placeholder="Access key"
+          value={key}
+          onChange={(e) => {
+            setKeyState(e.target.value)
+            setKey(e.target.value.trim())
+          }}
+        />
+        <p className="hint">The server URL and your access key are only saved in this browser.</p>
       </details>
     </section>
   )
