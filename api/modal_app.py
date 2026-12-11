@@ -13,14 +13,12 @@ import os
 
 import modal
 
-GPU = os.environ.get("APPARTMENT3D_GPU", "L4")
+GPU = os.environ.get("APPARTMENT3D_GPU", "T4")
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git", "libgl1", "libglib2.0-0")
     .pip_install(
-        "torch==2.5.1",
-        "torchvision==0.20.1",
         "fastapi>=0.115",
         "python-multipart>=0.0.9",
         "numpy>=1.26",
